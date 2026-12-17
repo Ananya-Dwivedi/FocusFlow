@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useReducer } from "react";
 
 const timerModes = {
   focus: {
@@ -16,13 +16,54 @@ const timerModes = {
   },
 };
 
+const initialTimerState = {
+  mode: "focus",
+  secondsLeft: timerModes.focus.duration,
+  isRunning: false,
+  isComplete: false,
+};
+
+function timerReducer(state, action) {
+  switch (action.type) {
+    case "TICK":
+      if (!state.isRunning) return state;
+      if (state.secondsLeft <= 1) {
+        return {
+          ...state,
+          secondsLeft: 0,
+          isRunning: false,
+          isComplete: true,
+        };
+      }
+      return { ...state, secondsLeft: state.secondsLeft - 1 };
+    case "SET_MODE":
+      return {
+        mode: action.mode,
+        secondsLeft: timerModes[action.mode].duration,
+        isRunning: false,
+        isComplete: false,
+      };
+    case "TOGGLE":
+      return state.secondsLeft === 0
+        ? state
+        : { ...state, isRunning: !state.isRunning };
+    case "RESET":
+      return {
+        ...state,
+        secondsLeft: timerModes[state.mode].duration,
+        isRunning: false,
+        isComplete: false,
+      };
+    default:
+      return state;
+  }
+}
+
 function TimerPage() {
-  const [mode, setMode] = useState("focus");
-  const [secondsLeft, setSecondsLeft] = useState(
-    timerModes.focus.duration
+  const [{ mode, secondsLeft, isRunning, isComplete }, dispatch] = useReducer(
+    timerReducer,
+    initialTimerState,
   );
-  const [isRunning, setIsRunning] = useState(false);
-  const [isComplete, setIsComplete] = useState(false);
 
   const totalSeconds = timerModes[mode].duration;
 
@@ -37,38 +78,22 @@ function TimerPage() {
     if (!isRunning) return;
 
     const intervalId = setInterval(() => {
-      setSecondsLeft((current) =>
-        Math.max(current - 1, 0)
-      );
+      dispatch({ type: "TICK" });
     }, 1000);
 
     return () => clearInterval(intervalId);
   }, [isRunning]);
 
-  // Stop the timer when it reaches zero.
-  useEffect(() => {
-    if (secondsLeft === 0 && isRunning) {
-      setIsRunning(false);
-      setIsComplete(true);
-    }
-  }, [secondsLeft, isRunning]);
-
   function handleModeChange(newMode) {
-    setMode(newMode);
-    setSecondsLeft(timerModes[newMode].duration);
-    setIsRunning(false);
-    setIsComplete(false);
+    dispatch({ type: "SET_MODE", mode: newMode });
   }
 
   function handleStartPause() {
-    if (secondsLeft === 0) return;
-    setIsRunning((current) => !current);
+    dispatch({ type: "TOGGLE" });
   }
 
   function handleReset() {
-    setIsRunning(false);
-    setSecondsLeft(totalSeconds);
-    setIsComplete(false);
+    dispatch({ type: "RESET" });
   }
 
   return (

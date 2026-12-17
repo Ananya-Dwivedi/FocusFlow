@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
+import { API_URL } from "../api/config.js";
 
 function RegisterPage() {
   const [name, setName] = useState("");
@@ -18,9 +19,7 @@ function RegisterPage() {
     setMessage("");
 
     try {
-      const response = await fetch(
-        "http://localhost:5000/api/auth/register",
-        {
+      const response = await fetch(`${API_URL}/auth/register`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -30,8 +29,7 @@ function RegisterPage() {
             email,
             password,
           }),
-        }
-      );
+        });
 
       const data = await response.json();
 
@@ -55,24 +53,35 @@ function RegisterPage() {
         <h2>Create your FocusFlow account</h2>
 
         <input
+          id="register-name"
           type="text"
           placeholder="Full Name"
+          aria-label="Full name"
+          autoComplete="name"
+          maxLength={255}
           value={name}
           onChange={(e) => setName(e.target.value)}
           required
         />
 
         <input
+          id="register-email"
           type="email"
           placeholder="Email Address"
+          aria-label="Email address"
+          autoComplete="email"
+          maxLength={255}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
         />
 
         <input
+          id="register-password"
           type="password"
           placeholder="Password"
+          aria-label="Password"
+          autoComplete="new-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required
@@ -82,7 +91,7 @@ function RegisterPage() {
           {loading ? "Creating Account..." : "Register"}
         </button>
 
-        {message && <p>{message}</p>}
+        {message && <p role="alert">{message}</p>}
 
         <p>
           Already have an account? <Link to="/login">Login</Link>

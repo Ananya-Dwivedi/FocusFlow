@@ -1,31 +1,28 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
-function TaskForm({ onAddTask, editingTask, onUpdateTask, onCancelEdit }) {
-  const [title, setTitle] = useState("");
-  const [category, setCategory] = useState("");
-  const [priority, setPriority] = useState("medium");
-  const [dueDate, setDueDate] = useState("");
+function TaskFormContent({
+  onAddTask,
+  editingTask,
+  onUpdateTask,
+  onCancelEdit,
+  projects = [],
+}) {
+  const [title, setTitle] = useState(editingTask?.title || "");
+  const [projectId, setProjectId] = useState(editingTask?.projectId || "");
+  const [category, setCategory] = useState(editingTask?.category || "");
+  const [priority, setPriority] = useState(editingTask?.priority || "medium");
+  const [dueDate, setDueDate] = useState(editingTask?.dueDate || "");
   const [titleError, setTitleError] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
 
   function resetForm() {
     setTitle("");
+    setProjectId("");
     setCategory("");
     setPriority("medium");
     setDueDate("");
     setTitleError("");
   }
-
-  useEffect(() => {
-    if (editingTask) {
-      setTitle(editingTask.title || "");
-      setCategory(editingTask.category || "");
-      setPriority(editingTask.priority || "medium");
-      setDueDate(editingTask.dueDate || "");
-      setTitleError("");
-    } else {
-      resetForm();
-    }
-  }, [editingTask]);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -38,25 +35,32 @@ function TaskForm({ onAddTask, editingTask, onUpdateTask, onCancelEdit }) {
 
     setTitleError("");
 
-    if (editingTask) {
-      onUpdateTask({
-        ...editingTask,
+    setIsSaving(true);
+    try {
+      if (editingTask) {
+        await onUpdateTask({
+          ...editingTask,
+          title: trimmedTitle,
+          projectId: projectId || null,
+          category,
+          priority,
+          dueDate,
+        });
+        return;
+      }
+
+      const saved = await onAddTask({
         title: trimmedTitle,
+        projectId: projectId || null,
         category,
         priority,
         dueDate,
       });
-      return;
+
+      if (saved !== false) resetForm();
+    } finally {
+      setIsSaving(false);
     }
-
-    const saved = await onAddTask({
-      title: trimmedTitle,
-      category,
-      priority,
-      dueDate,
-    });
-
-    if (saved !== false) resetForm();
   }
 
   return (
@@ -72,12 +76,30 @@ function TaskForm({ onAddTask, editingTask, onUpdateTask, onCancelEdit }) {
             value={title}
             onChange={(event) => setTitle(event.target.value)}
             placeholder="What do you need to do?"
+            disabled={isSaving}
           />
           {titleError && (
             <p className="form-error" role="alert">
               {titleError}
             </p>
           )}
+        </div>
+
+        <div className="form-group">
+          <label htmlFor="task-project">Project</label>
+          <select
+            id="task-project"
+            value={projectId}
+            onChange={(event) => setProjectId(event.target.value)}
+            disabled={isSaving}
+          >
+            <option value="">No project</option>
+            {projects.map((project) => (
+              <option key={project.id} value={project.id}>
+                {project.name}
+              </option>
+            ))}
+          </select>
         </div>
 
         <div className="form-row">
@@ -89,6 +111,8 @@ function TaskForm({ onAddTask, editingTask, onUpdateTask, onCancelEdit }) {
               value={category}
               onChange={(event) => setCategory(event.target.value)}
               placeholder="e.g. React"
+              maxLength={255}
+              disabled={isSaving}
             />
           </div>
 
@@ -98,6 +122,7 @@ function TaskForm({ onAddTask, editingTask, onUpdateTask, onCancelEdit }) {
               id="task-priority"
               value={priority}
               onChange={(event) => setPriority(event.target.value)}
+              disabled={isSaving}
             >
               <option value="low">Low</option>
               <option value="medium">Medium</option>
@@ -112,12 +137,13 @@ function TaskForm({ onAddTask, editingTask, onUpdateTask, onCancelEdit }) {
               type="date"
               value={dueDate}
               onChange={(event) => setDueDate(event.target.value)}
+              disabled={isSaving}
             />
           </div>
         </div>
 
-        <button className="primary-button" type="submit">
-          {editingTask ? "Save Changes" : "Add Task"}
+        <button className="primary-button" type="submit" disabled={isSaving}>
+          {isSaving ? "Saving..." : editingTask ? "Save Changes" : "Add Task"}
         </button>
 
         {editingTask && (
@@ -125,6 +151,7 @@ function TaskForm({ onAddTask, editingTask, onUpdateTask, onCancelEdit }) {
             type="button"
             className="cancel-button"
             onClick={onCancelEdit}
+            disabled={isSaving}
           >
             Cancel
           </button>
@@ -132,6 +159,10 @@ function TaskForm({ onAddTask, editingTask, onUpdateTask, onCancelEdit }) {
       </form>
     </section>
   );
+}
+
+function TaskForm(props) {
+  return <TaskFormContent key={props.editingTask?.id || "new"} {...props} />;
 }
 
 export default TaskForm;

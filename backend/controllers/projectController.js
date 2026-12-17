@@ -4,6 +4,7 @@ import {
   updateProject,
   deleteProject,
 } from "../models/projectModel.js";
+import { validate as isValidUUID } from "uuid";
 
 // Get all projects
 export const getProjects = async (req, res) => {
@@ -29,12 +30,30 @@ export const addProject = async (req, res) => {
   try {
     const userId = req.user.id;
 
-    const { name, description } = req.body;
+    const body =
+      req.body && typeof req.body === "object" && !Array.isArray(req.body)
+        ? req.body
+        : {};
+    const { name, description } = body;
 
     // Validate project name
-    if (!name || !name.trim()) {
+    if (typeof name !== "string" || !name.trim()) {
       return res.status(400).json({
         message: "Project name is required",
+      });
+    }
+    if (name.trim().length > 255) {
+      return res.status(400).json({
+        message: "Project name must be 255 characters or fewer",
+      });
+    }
+    if (
+      description !== undefined &&
+      description !== null &&
+      typeof description !== "string"
+    ) {
+      return res.status(400).json({
+        message: "Project description must be text",
       });
     }
 
@@ -62,11 +81,34 @@ export const editProject = async (req, res) => {
     const userId = req.user.id;
     const projectId = req.params.id;
 
-    const { name, description } = req.body;
+    const body =
+      req.body && typeof req.body === "object" && !Array.isArray(req.body)
+        ? req.body
+        : {};
+    const { name, description } = body;
 
-    if (!name || !name.trim()) {
+    if (!isValidUUID(projectId)) {
+      return res.status(400).json({
+        message: "Invalid project ID",
+      });
+    }
+    if (typeof name !== "string" || !name.trim()) {
       return res.status(400).json({
         message: "Project name is required",
+      });
+    }
+    if (name.trim().length > 255) {
+      return res.status(400).json({
+        message: "Project name must be 255 characters or fewer",
+      });
+    }
+    if (
+      description !== undefined &&
+      description !== null &&
+      typeof description !== "string"
+    ) {
+      return res.status(400).json({
+        message: "Project description must be text",
       });
     }
 
@@ -99,6 +141,12 @@ export const removeProject = async (req, res) => {
   try {
     const userId = req.user.id;
     const projectId = req.params.id;
+
+    if (!isValidUUID(projectId)) {
+      return res.status(400).json({
+        message: "Invalid project ID",
+      });
+    }
 
     const deletedProject = await deleteProject(projectId, userId);
 

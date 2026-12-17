@@ -1,6 +1,6 @@
-import { createContext, useContext, useEffect, useState } from "react";
-
-const AuthContext = createContext();
+import { useEffect, useState } from "react";
+import { API_URL } from "../api/config.js";
+import AuthContext from "./authContext.js";
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -18,7 +18,7 @@ export function AuthProvider({ children }) {
       }
 
       try {
-        const response = await fetch("http://localhost:5000/api/auth/me", {
+        const response = await fetch(`${API_URL}/auth/me`, {
           headers: {
             Authorization: `Bearer ${savedToken}`,
           },
@@ -32,7 +32,7 @@ export function AuthProvider({ children }) {
 
         setToken(savedToken);
         setUser(savedUser ? JSON.parse(savedUser) : data.user);
-      } catch (error) {
+      } catch {
         localStorage.removeItem("token");
         localStorage.removeItem("user");
 
@@ -61,8 +61,4 @@ export function AuthProvider({ children }) {
       {children}
     </AuthContext.Provider>
   );
-}
-
-export function useAuth() {
-  return useContext(AuthContext);
 }

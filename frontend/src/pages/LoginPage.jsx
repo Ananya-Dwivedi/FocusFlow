@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { useAuth } from "../context/AuthContext.jsx";
+import { useAuth } from "../context/useAuth.js";
+import { API_URL } from "../api/config.js";
 
 function LoginPage() {
   const [email, setEmail] = useState("");
@@ -19,7 +20,7 @@ function LoginPage() {
     setMessage("");
 
     try {
-      const response = await fetch("http://localhost:5000/api/auth/login", {
+      const response = await fetch(`${API_URL}/auth/login`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -56,16 +57,22 @@ function LoginPage() {
         <h2>Welcome back to FocusFlow</h2>
 
         <input
+          id="login-email"
           type="email"
           placeholder="Email Address"
+          aria-label="Email address"
+          autoComplete="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
         />
 
         <input
+          id="login-password"
           type="password"
           placeholder="Password"
+          aria-label="Password"
+          autoComplete="current-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required
@@ -75,7 +82,7 @@ function LoginPage() {
           {loading ? "Logging in..." : "Login"}
         </button>
 
-        {message && <p>{message}</p>}
+        {message && <p role="alert">{message}</p>}
 
         <p>
           Don't have an account? <Link to="/register">Register</Link>

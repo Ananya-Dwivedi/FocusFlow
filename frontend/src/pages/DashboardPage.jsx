@@ -8,6 +8,9 @@ import SortBar from "../components/SortBar.jsx";
 
 function DashboardPage({
   tasks,
+  tasksLoading,
+  tasksLoadError,
+  projects,
   dashboardStats,
   editingTask,
   searchTerm,
@@ -23,6 +26,7 @@ function DashboardPage({
   onEditTask,
   onUpdateTask,
   onCancelEdit,
+  onRefreshTasks,
 }) {
   return (
     <>
@@ -30,6 +34,7 @@ function DashboardPage({
       <Statistics stats={dashboardStats} />
 
       <TaskForm
+        projects={projects}
         onAddTask={onAddTask}
         editingTask={editingTask}
         onUpdateTask={onUpdateTask}
@@ -43,6 +48,9 @@ function DashboardPage({
       <TaskList
         tasks={sortedTasks}
         totalTasks={tasks.length}
+        loading={tasksLoading}
+        loadError={tasksLoadError}
+        onRetry={onRefreshTasks}
         onToggleTask={onToggleTask}
         onDeleteTask={onDeleteTask}
         onEditTask={onEditTask}

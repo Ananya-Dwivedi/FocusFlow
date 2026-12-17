@@ -1,122 +1,103 @@
-# ⚡ FocusFlow | Full-Stack Productivity Management System
+# FocusFlow
 
-A full-stack task and project management application built to streamline task organization, track productivity, and manage workflows through a centralized dashboard.
+FocusFlow is a full-stack productivity workspace for managing projects and tasks. It includes a React dashboard, Kanban board, due-date calendar, focus timer, and JWT-authenticated REST API backed by PostgreSQL.
 
-## ✨ Core Features
+## Features
 
-- 🔐 **Authentication & Authorization** — JWT-based authentication with bcrypt password hashing.
-- 📋 **Task CRUD Operations** — Create, retrieve, update, and delete tasks.
-- 🗂️ **Project Management** — Organize and manage tasks within projects.
-- 🔍 **Task Filtering** — Search, filter, and sort tasks efficiently.
-- 📊 **Dashboard Analytics** — Monitor task statistics and productivity progress.
-- 🌓 **Theme Management** — Light and dark mode support.
-- 🔄 **State Management** — Context API and useReducer for structured application state.
+- Register and sign in with JWT authentication and bcrypt password hashing.
+- Create, edit, delete, search, filter, sort, and prioritize tasks.
+- Organize tasks into projects and track task status.
+- View task counts on the dashboard and move tasks between Kanban columns.
+- See due dates in a monthly calendar.
+- Use the focus, short-break, and long-break timer.
+- Switch between light and dark themes.
 
-## 🧰 Technology Stack
+The AI Assistant page is currently a placeholder; no AI provider or assistant API is configured.
 
-| Layer            | Technologies              |
-| ---------------- | ------------------------- |
-| Frontend         | React 19, JavaScript, CSS |
-| Build Tool       | Vite                      |
-| Routing          | React Router              |
-| State Management | Context API, useReducer   |
-| Backend          | Node.js, Express.js       |
-| Database         | PostgreSQL                |
-| Authentication   | JWT, bcrypt               |
-| API Testing      | Postman                   |
-| Version Control  | Git, GitHub               |
+## Tech stack
 
-## 🏗️ Architecture
+- Frontend: React 19, Vite, React Router, plain CSS
+- Backend: Node.js, Express
+- Database: PostgreSQL (`pg`)
+- Authentication: JWT and bcrypt
 
-```text
-FocusFlow/
-│
-├── frontend/             # React + Vite
-│   ├── src/
-│   └── public/
-│
-├── backend/              # Node.js + Express
-│   ├── config/
-│   ├── controllers/
-│   ├── middlewares/
-│   ├── models/
-│   ├── routes/
-│   ├── validators/
-│   ├── app.js
-│   └── server.js
-│
-└── README.md
+## Requirements
+
+- Node.js supported by the installed Vite version
+- npm
+- PostgreSQL
+
+## Local setup
+
+Run commands from the repository root unless noted otherwise.
+
+### 1. Create the database
+
+Create a PostgreSQL database named `focusflow` (or choose another name and update the environment configuration). Apply the provided schema to an empty database:
+
+```powershell
+createdb -U postgres focusflow
+psql -U postgres -d focusflow -f backend\db\schema.sql
 ```
 
-**Application Flow:**
+If `createdb` is unavailable, create the database using `psql` or your PostgreSQL GUI, then run the schema command. The schema uses `CREATE TABLE IF NOT EXISTS` and does not drop existing tables. Back up important data before applying schema changes.
 
-`React UI → REST API → Express Routes → Controllers → PostgreSQL`
+### 2. Configure and start the backend
 
-## ⚙️ Local Setup
+In PowerShell:
 
-**1. Clone the repository**
-
-```bash
-git clone https://github.com/Ananya-Dwivedi/FocusFlow.git
-cd FocusFlow
+```powershell
+Copy-Item backend\.env.example backend\.env
 ```
 
-**2. Install frontend dependencies**
+Edit `backend/.env` and set `PGPASSWORD` and a private, randomly generated `JWT_SECRET`. For a hosted PostgreSQL instance, configure `DATABASE_URL` instead of the `PG*` connection values, and set the appropriate SSL options. Do not commit `.env` files or production secrets.
 
-```bash
-cd frontend
+Install dependencies and start the API:
+
+```powershell
+cd backend
 npm install
-```
-
-**3. Install backend dependencies**
-
-```bash
-cd ../backend
-npm install
-```
-
-**4. Configure environment variables**
-
-Create `backend/.env` and configure your PostgreSQL connection details and JWT secret.
-
-**5. Start the application**
-
-Run the backend using its configured npm script, then start the frontend:
-
-```bash
-cd frontend
 npm run dev
 ```
 
-Ensure PostgreSQL is running and the frontend API URL points to your backend server.
+The API listens on port `5000` by default. Check `http://localhost:5000/api/health` for API and database status.
 
-## 📡 API Modules
+### 3. Configure and start the frontend
 
-| Module         | Endpoint         |
-| -------------- | ---------------- |
-| Authentication | `/api/auth`      |
-| Tasks          | `/api/tasks`     |
-| Projects       | `/api/projects`  |
-| Dashboard      | `/api/dashboard` |
+Open a second terminal at the repository root:
 
-## 💡 Key Technical Concepts
+```powershell
+Copy-Item frontend\.env.example frontend\.env
+cd frontend
+npm install
+npm run dev
+```
 
-- Component-based frontend architecture
-- React hooks and centralized state management
-- RESTful API design and integration
-- Express MVC architecture
-- JWT authentication and password hashing
-- PostgreSQL queries and relational data management
-- Middleware-based request handling and validation
+The frontend runs at the Vite URL printed in the terminal (usually `http://localhost:5173`). `VITE_API_URL` defaults to `http://localhost:5000/api`; change it in `frontend/.env` if the API is hosted elsewhere.
 
-## 👩‍💻 Developer
+Register an account in the app to get started.
 
-**Ananya Dwivedi**
+## API overview
 
-[GitHub Profile](https://github.com/Ananya-Dwivedi)
+All application endpoints are under `/api`. Task, project, and dashboard routes require `Authorization: Bearer <token>`.
 
----
+| Area | Routes |
+| --- | --- |
+| Authentication | `POST /auth/register`, `POST /auth/login`, `GET /auth/me` |
+| Tasks | `GET /tasks`, `POST /tasks`, `PATCH /tasks/:id`, `DELETE /tasks/:id` |
+| Projects | `GET /projects`, `POST /projects`, `PATCH /projects/:id`, `DELETE /projects/:id` |
+| Dashboard | `GET /dashboard/stats` |
+| Health | `GET /health` |
 
-<p align="center">
-  <b>⚡ FocusFlow — Organize. Execute. Improve.</b>
-</p>
+Task listing supports `search`, `status`, `priority`, `projectId`, `sortBy`, and `order` query parameters.
+
+## Checks
+
+Run the frontend lint and production build from `frontend/`:
+
+```powershell
+npm run lint
+npm run build
+```
+
+The backend currently has no automated test script. Start it with the local environment configured and use `/api/health` to verify its database connection.

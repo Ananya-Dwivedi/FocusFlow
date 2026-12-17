@@ -1,6 +1,6 @@
-import { useEffect, useReducer, useState } from "react";
+import { useCallback, useEffect, useReducer, useState } from "react";
 import { BrowserRouter, Routes, Route, Outlet } from "react-router-dom";
-import { useAuth } from "./context/AuthContext.jsx";
+import { useAuth } from "./context/useAuth.js";
 
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import DashboardPage from "./pages/DashboardPage.jsx";
@@ -15,9 +15,8 @@ import LoginPage from "./pages/LoginPage.jsx";
 import Sidebar from "./components/Sidebar.jsx";
 import ThemeToggle from "./components/ThemeToggle.jsx";
 import taskReducer from "./taskReducer.js";
+import { API_URL } from "./api/config.js";
 import "./App.css";
-
-const API_URL = "http://localhost:5000/api";
 
 // Convert PostgreSQL snake_case task fields to the frontend's camelCase format.
 function normalizeTask(task) {
@@ -30,7 +29,7 @@ function normalizeTask(task) {
   };
 }
 
-function AppLayout({ theme, setTheme }) {
+function AppLayout({ theme, setTheme, taskError }) {
   return (
     <div className="app">
       <Sidebar />
@@ -38,6 +37,11 @@ function AppLayout({ theme, setTheme }) {
         <div className="global-theme-toggle">
           <ThemeToggle theme={theme} setTheme={setTheme} />
         </div>
+        {taskError && (
+          <p className="app-error" role="alert">
+            {taskError}
+          </p>
+        )}
         <Outlet />
       </main>
     </div>
@@ -47,7 +51,24 @@ function AppLayout({ theme, setTheme }) {
 function App() {
   const { token } = useAuth();
   const [tasks, dispatch] = useReducer(taskReducer, []);
+  const [loadedTasksToken, setLoadedTasksToken] = useState(null);
+  const [projects, setProjects] = useState([]);
+  const [loadedProjectsToken, setLoadedProjectsToken] = useState(null);
+  const [projectsError, setProjectsError] = useState("");
   const [dashboardStats, setDashboardStats] = useState(null);
+  const [loadedStatsToken, setLoadedStatsToken] = useState(null);
+  const [tasksLoading, setTasksLoading] = useState(false);
+  const [tasksLoadError, setTasksLoadError] = useState("");
+  const [taskError, setTaskError] = useState("");
+
+  const activeTasks = token && loadedTasksToken === token ? tasks : [];
+  const activeProjects =
+    token && loadedProjectsToken === token ? projects : [];
+  const projectsLoading = Boolean(token) && loadedProjectsToken !== token;
+  const activeProjectsError =
+    token && loadedProjectsToken === token ? projectsError : "";
+  const activeDashboardStats =
+    token && loadedStatsToken === token ? dashboardStats : null;
 
   const [editingTask, setEditingTask] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
@@ -58,53 +79,91 @@ function App() {
     () => localStorage.getItem("theme") || "light",
   );
 
-  // Load the logged-in user's tasks and dashboard statistics.
-  useEffect(() => {
-    if (!token) {
-      dispatch({ type: "SET_TASKS", payload: [] });
-      setDashboardStats(null);
-      return;
+  const refreshTasks = useCallback(async () => {
+    if (!token) return;
+    setTasksLoading(true);
+    try {
+      const tasksResponse = await fetch(`${API_URL}/tasks`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const tasksData = await tasksResponse.json();
+
+      if (!tasksResponse.ok) {
+        throw new Error(tasksData.message || "Failed to fetch tasks");
+      }
+
+      dispatch({
+        type: "SET_TASKS",
+        payload: (tasksData.tasks || []).map(normalizeTask),
+      });
+      setLoadedTasksToken(token);
+      setTasksLoadError("");
+    } catch (error) {
+      console.error("Error loading tasks:", error);
+      setTasksLoadError(
+        error.message || "Unable to load tasks. Please try again.",
+      );
+    } finally {
+      setTasksLoading(false);
     }
+  }, [token]);
+
+  const loadProjects = useCallback(async () => {
+    if (!token) return;
+    try {
+      const response = await fetch(`${API_URL}/projects`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to fetch projects");
+      }
+
+      setProjects(data.projects || []);
+      setProjectsError("");
+    } catch (error) {
+      console.error("Error loading projects:", error);
+      setProjects([]);
+      setProjectsError(error.message);
+    } finally {
+      setLoadedProjectsToken(token);
+    }
+  }, [token]);
+
+  const refreshDashboardStats = useCallback(async () => {
+    if (!token) return;
+    try {
+      const response = await fetch(`${API_URL}/dashboard/stats`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await response.json();
+      if (!response.ok)
+        throw new Error(data.message || "Failed to refresh stats");
+      setDashboardStats(data.stats || null);
+      setLoadedStatsToken(token);
+    } catch (error) {
+      console.error("Error refreshing dashboard stats:", error);
+      setTaskError(
+        error.message || "Unable to refresh dashboard statistics.",
+      );
+    }
+  }, [token]);
+
+  // Load the logged-in user's tasks, projects, and dashboard statistics.
+  useEffect(() => {
+    if (!token) return;
 
     async function loadDashboardData() {
-      try {
-        const tasksResponse = await fetch(`${API_URL}/tasks`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        const tasksData = await tasksResponse.json();
-
-        if (!tasksResponse.ok) {
-          throw new Error(tasksData.message || "Failed to fetch tasks");
-        }
-
-        dispatch({
-          type: "SET_TASKS",
-          payload: (tasksData.tasks || []).map(normalizeTask),
-        });
-      } catch (error) {
-        console.error("Error loading tasks:", error);
-      }
-
-      try {
-        const statsResponse = await fetch(`${API_URL}/dashboard/stats`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        const statsData = await statsResponse.json();
-
-        if (!statsResponse.ok) {
-          throw new Error(
-            statsData.message || "Failed to fetch dashboard stats",
-          );
-        }
-
-        setDashboardStats(statsData.stats || null);
-      } catch (error) {
-        console.error("Error loading dashboard stats:", error);
-      }
+      await Promise.all([
+        refreshTasks(),
+        loadProjects(),
+        refreshDashboardStats(),
+      ]);
     }
 
     loadDashboardData();
-  }, [token]);
+  }, [token, refreshTasks, loadProjects, refreshDashboardStats]);
 
   // Keep the selected theme across refreshes.
   useEffect(() => {
@@ -112,7 +171,7 @@ function App() {
     localStorage.setItem("theme", theme);
   }, [theme]);
 
-  const filteredTasks = tasks.filter((task) => {
+  const filteredTasks = activeTasks.filter((task) => {
     const searchMatches = (task.title || "")
       .toLowerCase()
       .includes(searchTerm.toLowerCase());
@@ -168,6 +227,7 @@ function App() {
           priority: newTask.priority || "medium",
           status: "todo",
           dueDate: newTask.dueDate || null,
+          projectId: newTask.projectId || null,
         }),
       });
 
@@ -175,17 +235,18 @@ function App() {
       if (!response.ok) throw new Error(data.message || "Failed to add task");
 
       dispatch({ type: "ADD_TASK", payload: normalizeTask(data.task) });
+      setTaskError("");
       await refreshDashboardStats();
       return true;
     } catch (error) {
       console.error("Error adding task:", error);
-      alert(error.message);
+      setTaskError(error.message || "Unable to add task. Please try again.");
       return false;
     }
   }
 
   async function handleToggleTask(taskId) {
-    const task = tasks.find((item) => item.id === taskId);
+    const task = activeTasks.find((item) => item.id === taskId);
     if (!task) return;
 
     await handleUpdateTaskStatus(taskId, task.completed ? "todo" : "done");
@@ -203,10 +264,11 @@ function App() {
         throw new Error(data.message || "Failed to delete task");
 
       dispatch({ type: "DELETE_TASK", payload: taskId });
+      setTaskError("");
       await refreshDashboardStats();
     } catch (error) {
       console.error("Error deleting task:", error);
-      alert(error.message);
+      setTaskError(error.message || "Unable to delete task. Please try again.");
     }
   }
 
@@ -228,7 +290,7 @@ function App() {
           priority: updatedTask.priority,
           status: updatedTask.status || "todo",
           dueDate: updatedTask.dueDate || null,
-          projectId: updatedTask.projectId ?? null,
+          projectId: updatedTask.projectId || null,
         }),
       });
 
@@ -238,10 +300,13 @@ function App() {
 
       dispatch({ type: "UPDATE_TASK", payload: normalizeTask(data.task) });
       setEditingTask(null);
+      setTaskError("");
       await refreshDashboardStats();
+      return true;
     } catch (error) {
       console.error("Error updating task:", error);
-      alert(error.message);
+      setTaskError(error.message || "Unable to update task. Please try again.");
+      return false;
     }
   }
 
@@ -265,26 +330,18 @@ function App() {
         type: "UPDATE_TASK_STATUS",
         payload: { id: taskId, status: data.task.status },
       });
+      setTaskError("");
       await refreshDashboardStats();
     } catch (error) {
       console.error("Error updating task status:", error);
-      alert(error.message);
+      setTaskError(
+        error.message || "Unable to update task status. Please try again.",
+      );
     }
   }
 
-  async function refreshDashboardStats() {
-    if (!token) return;
-    try {
-      const response = await fetch(`${API_URL}/dashboard/stats`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const data = await response.json();
-      if (!response.ok)
-        throw new Error(data.message || "Failed to refresh stats");
-      setDashboardStats(data.stats || null);
-    } catch (error) {
-      console.error("Error refreshing dashboard stats:", error);
-    }
+  async function handleProjectsChanged() {
+    await Promise.all([refreshTasks(), refreshDashboardStats()]);
   }
 
   function handleCancelEdit() {
@@ -299,13 +356,24 @@ function App() {
         <Route path="/register" element={<RegisterPage />} />
 
         <Route element={<ProtectedRoute />}>
-          <Route element={<AppLayout theme={theme} setTheme={setTheme} />}>
+          <Route
+            element={
+              <AppLayout
+                theme={theme}
+                setTheme={setTheme}
+                taskError={taskError}
+              />
+            }
+          >
             <Route
               path="/dashboard"
               element={
                 <DashboardPage
-                  tasks={tasks}
-                  dashboardStats={dashboardStats}
+                  tasks={activeTasks}
+                  tasksLoading={tasksLoading}
+                  tasksLoadError={tasksLoadError}
+                  projects={activeProjects}
+                  dashboardStats={activeDashboardStats}
                   theme={theme}
                   setTheme={setTheme}
                   editingTask={editingTask}
@@ -322,10 +390,23 @@ function App() {
                   onEditTask={handleEditTask}
                   onUpdateTask={handleUpdateTask}
                   onCancelEdit={handleCancelEdit}
+                  onRefreshTasks={refreshTasks}
                 />
               }
             />
-            <Route path="/projects" element={<ProjectsPage />} />
+            <Route
+              path="/projects"
+              element={
+                <ProjectsPage
+                  projects={activeProjects}
+                  setProjects={setProjects}
+                  loading={projectsLoading}
+                  loadError={activeProjectsError}
+                  onProjectsChanged={handleProjectsChanged}
+                  onRetryLoad={loadProjects}
+                />
+              }
+            />
             <Route
               path="/kanban"
               element={

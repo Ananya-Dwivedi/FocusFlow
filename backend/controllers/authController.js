@@ -6,17 +6,34 @@ import { findUserByEmail, createUser } from "../models/userModel.js";
 export const registerUser = async (req, res) => {
   try {
     // 1. Receive data from frontend
-    const { name, email, password } = req.body;
+    const body =
+      req.body && typeof req.body === "object" && !Array.isArray(req.body)
+        ? req.body
+        : {};
+    const { name, email, password } = body;
 
     // 2. Check required fields
-    if (!name || !email || !password) {
+    if (
+      typeof name !== "string" ||
+      !name.trim() ||
+      typeof email !== "string" ||
+      !email.trim() ||
+      typeof password !== "string" ||
+      !password
+    ) {
       return res.status(400).json({
         message: "All fields are required",
       });
     }
+    if (name.trim().length > 255 || email.trim().length > 255) {
+      return res.status(400).json({
+        message: "Name and email must be 255 characters or fewer",
+      });
+    }
 
     // 3. Check whether email already exists
-    const existingUser = await findUserByEmail(email);
+    const normalizedEmail = email.trim();
+    const existingUser = await findUserByEmail(normalizedEmail);
 
     if (existingUser) {
       return res.status(409).json({
@@ -28,7 +45,11 @@ export const registerUser = async (req, res) => {
     const passwordHash = await bcrypt.hash(password, 10);
 
     // 5. Create user in database
-    const newUser = await createUser(name, email, passwordHash);
+    const newUser = await createUser(
+      name.trim(),
+      normalizedEmail,
+      passwordHash,
+    );
 
     // 6. Send response
     return res.status(201).json({
@@ -46,17 +67,26 @@ export const registerUser = async (req, res) => {
 
 export const loginUser = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const body =
+      req.body && typeof req.body === "object" && !Array.isArray(req.body)
+        ? req.body
+        : {};
+    const { email, password } = body;
 
     // 1. Check required fields
-    if (!email || !password) {
+    if (
+      typeof email !== "string" ||
+      !email.trim() ||
+      typeof password !== "string" ||
+      !password
+    ) {
       return res.status(400).json({
         message: "Email and password are required",
       });
     }
 
     // 2. Find user
-    const user = await findUserByEmail(email);
+    const user = await findUserByEmail(email.trim());
 
     if (!user) {
       return res.status(401).json({

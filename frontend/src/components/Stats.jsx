@@ -1,8 +1,9 @@
 function Statistics({ stats }) {
-  const totalTasks = Number(stats?.total_tasks ?? 0);
-  const completedTasks = Number(stats?.completed_tasks ?? 0);
-  const remainingTasks =
-    Number(stats?.pending_tasks ?? 0) + Number(stats?.in_progress_tasks ?? 0);
+  const totalTasks = stats ? Number(stats.total_tasks ?? 0) : "—";
+  const completedTasks = stats ? Number(stats.completed_tasks ?? 0) : "—";
+  const remainingTasks = stats
+    ? Number(stats.pending_tasks ?? 0) + Number(stats.in_progress_tasks ?? 0)
+    : "—";
 
   return (
     <section className="stats">
